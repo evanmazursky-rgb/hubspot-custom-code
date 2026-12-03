@@ -38,17 +38,17 @@ async function api(pathAndQuery, attempt = 1) {
   const res = await fetch(`${API}${pathAndQuery}`, {
     headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/json' },
   });
-  if ((res.status === 429 || res.status >= 500) && attempt <= 5) {
+  const maxAttempts = res.status === 429 ? 5 : 3; // a persistent 500 is unlikely to clear up
+  if ((res.status === 429 || res.status >= 500) && attempt < maxAttempts) {
     await sleep(1000 * 2 ** attempt);
     return api(pathAndQuery, attempt + 1);
   }
   if (!res.ok) {
     const body = (await res.text()).slice(0, 300);
     const hint = res.status === 401 || res.status === 403
-      ? '\n  -> Token invalid or missing the "automation" scope. See README > One-time setup.'
+      ? '\n  -> Token invalid or missing the workflows read scope. See README > One-time setup.'
       : '';
-    console.error(`HubSpot ${res.status} on GET ${pathAndQuery}: ${body}${hint}`);
-    process.exit(1);
+    throw new Error(`HubSpot ${res.status} on GET ${pathAndQuery}: ${body}${hint}`);
   }
   return res.json();
 }
@@ -85,7 +85,13 @@ const extFor = (runtime) => (String(runtime || '').toUpperCase().startsWith('PYT
 
 // ---------- main ----------
 console.log('Listing workflows...');
-const summaries = await listFlows();
+let summaries;
+try {
+  summaries = await listFlows();
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
 if (summaries.length === 0) {
   // Safety: never wipe the repo because of an empty/odd API answer.
   console.error('HubSpot returned 0 workflows. Aborting without changing anything.');
@@ -93,7 +99,25 @@ if (summaries.length === 0) {
 }
 console.log(`Found ${summaries.length} workflows. Reading details...`);
 
-const details = await mapLimit(summaries, 5, (f) => api(`/automation/v4/flows/${f.id}`));
+// One workflow that HubSpot can't serve must not block the rest: skip it, report it.
+const failures = [];
+const details = (
+  await mapLimit(summaries, 5, async (f) => {
+    try {
+      return await api(`/automation/v4/flows/${f.id}`);
+    } catch (e) {
+      failures.push({ id: String(f.id), name: f.name || '(unnamed)', error: e.message.slice(0, 200) });
+      console.warn(`Skipping workflow ${f.id}: ${e.message.slice(0, 200)}`);
+      return null;
+    }
+  })
+).filter(Boolean);
+failures.sort((a, b) => Number(a.id) - Number(b.id));
+if (failures.length > summaries.length / 2) {
+  // Looks like a token problem or HubSpot outage, not one bad workflow. Don't touch the repo.
+  console.error(`${failures.length} of ${summaries.length} workflows failed. Aborting without changing anything.`);
+  process.exit(1);
+}
 
 const workflows = [];
 for (const flow of details) {
@@ -131,7 +155,13 @@ console.log(`${workflows.length} workflows contain custom code (${workflows.redu
 
 // ---------- write workflows/ (fully regenerated so deleted workflows disappear) ----------
 const wfRoot = path.join(OUT, 'workflows');
-await rm(wfRoot, { recursive: true, force: true });
+// Keep the previous copy of any workflow we failed to read this time, so a HubSpot hiccup
+// doesn't look like "code deleted" in git history.
+const failedIds = new Set(failures.map((f) => f.id));
+for (const d of await readdir(wfRoot).catch(() => [])) {
+  if (!failedIds.has(d.split('-')[0])) await rm(path.join(wfRoot, d), { recursive: true, force: true });
+}
+await mkdir(wfRoot, { recursive: true });
 for (const w of workflows) {
   const d = path.join(wfRoot, w.dir);
   await mkdir(d, { recursive: true });
@@ -204,6 +234,12 @@ for (const { w, a } of rows) for (const s of a.secretNames) secrets.set(s, [...(
 if (secrets.size) {
   md += `\n## Secrets referenced (names only)\n\n`;
   for (const [s, names] of [...secrets].sort()) md += `- \`${s}\`: ${[...new Set(names)].map(cell).join(', ')}\n`;
+}
+if (failures.length) {
+  md += `\n## Could not be read on the last sync\n\nHubSpot returned an error for these workflows, so any custom code in them is missing from the table above (an older copy may still be in \`workflows/\`). Open them in HubSpot to check.\n\n`;
+  for (const f of failures) {
+    md += `- [${cell(f.name)}](https://app.hubspot.com/workflows/${PORTAL}/platform/flow/${f.id}/edit) (id ${f.id}): ${cell(f.error)}\n`;
+  }
 }
 await writeFile(path.join(OUT, 'CATALOG.md'), md);
 
