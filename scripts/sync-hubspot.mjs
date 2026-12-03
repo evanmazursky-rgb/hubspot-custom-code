@@ -79,8 +79,20 @@ async function mapLimit(items, limit, fn) {
   return results;
 }
 
-// A custom code action is any action whose fields include a string `sourceCode`.
-const isCustomCode = (a) => typeof a?.fields?.sourceCode === 'string';
+// Find the code inside an action. HubSpot's docs don't spell out the field name, so look for
+// `sourceCode` first, then fall back to any text field that looks like a HubSpot custom code
+// function (Node: exports.main, Python: def main(event)).
+const LOOKS_LIKE_CODE = /exports\.main\s*=|def\s+main\s*\(\s*event/;
+function codeOf(a) {
+  const f = a?.fields;
+  if (!f || typeof f !== 'object') return null;
+  if (typeof f.sourceCode === 'string') return { key: 'sourceCode', code: f.sourceCode };
+  for (const [key, v] of Object.entries(f)) {
+    if (typeof v === 'string' && LOOKS_LIKE_CODE.test(v)) return { key, code: v };
+  }
+  return null;
+}
+const isCustomCode = (a) => codeOf(a) !== null;
 const extFor = (runtime) => (String(runtime || '').toUpperCase().startsWith('PYTHON') ? 'py' : 'js');
 
 // ---------- main ----------
@@ -119,6 +131,24 @@ if (failures.length > summaries.length / 2) {
   process.exit(1);
 }
 
+// Diagnostic: which kinds of actions exist, and what fields they expose (names only, no values).
+{
+  const stats = new Map();
+  for (const flow of details) {
+    for (const a of flow.actions || []) {
+      const k = `${a.type || '?'} / ${a.actionTypeId || '?'}`;
+      const s = stats.get(k) || { count: 0, fields: new Set() };
+      s.count++;
+      for (const name of Object.keys(a.fields || {})) s.fields.add(name);
+      stats.set(k, s);
+    }
+  }
+  console.log('Action types seen (type / actionTypeId: count - field names):');
+  for (const [k, s] of [...stats].sort((x, y) => y[1].count - x[1].count).slice(0, 40)) {
+    console.log(`  ${k}: ${s.count} - ${[...s.fields].sort().join(', ')}`);
+  }
+}
+
 const workflows = [];
 for (const flow of details) {
   const codeActions = (flow.actions || []).filter(isCustomCode);
@@ -134,10 +164,13 @@ for (const flow of details) {
     updatedAt: flow.updatedAt || null,
     url: `https://app.hubspot.com/workflows/${PORTAL}/platform/flow/${flow.id}/edit`,
     actions: codeActions.map((a, n) => {
-      const { sourceCode, ...settings } = a.fields;
-      const ext = extFor(settings.runtime);
+      const found = codeOf(a);
+      const { [found.key]: sourceCode, ...settings } = a.fields;
+      const ext = found.code.includes('def main') && !found.code.includes('exports.main') ? 'py' : extFor(settings.runtime);
       return {
         actionId: String(a.actionId),
+        actionTypeId: a.actionTypeId || null,
+        codeField: found.key,
         position: n + 1,
         file: `action-${a.actionId}.${ext}`,
         runtime: settings.runtime || null,
