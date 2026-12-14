@@ -277,7 +277,7 @@ const EXCLUDED_BUYERS = new Set([
   'Philips Domestic Appliances', 'Philips', 'Pidilite Industries Limited',
   'Quad', 'Radico Khaitan', 'Relaxo Footwears Limited', 'Reliance PBG', 'RH',
   'Rivian', 'Sudarshan', 'ToysRUs', 'TreeHouse Foods', 'Tvs Srichakra',
-  'Uber', 'Unilever China', 'UNFI', 'VECV Funder', 'Wabtec', 'Arcelik',
+  'Uber', 'Unilever China', 'UNFI', 'VECV Funder', 'Wabtec', 'Arcelik', "Lowe's", 'Lowes', 'Lowe’s', 
   'Arçelik'
 ].map(normalizeBuyer));
  
