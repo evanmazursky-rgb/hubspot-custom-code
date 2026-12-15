@@ -7,7 +7,8 @@
 //   1. Look up all "Campaign Qualification" (CQ) records tied to that contact
 //      that represent a live, unexpired special offer.
 //   2. Throw out any CQs tied to buyers we've decided NOT to make offers for
-//      (the EXCLUDED_BUYERS list below).
+//      (the EXCLUDED_BUYERS list below), and any CQs whose AO Campaign is not
+//      ACTIVE (see ACTIVE CAMPAIGN CHECK below).
 //   3. Figure out which AO Campaign (custom object) each remaining CQ belongs
 //      to: whether that campaign is a "Reduced Rate" campaign (identified
 //      dynamically — see REDUCED RATE DETECTION below — and now the highest
@@ -74,6 +75,22 @@
 // maintained list of campaign names/UUIDs, so new Reduced Rate campaigns for
 // new buyers work automatically the moment they're configured — no code
 // change needed here when the next one launches.
+//
+// ----------------------------------------------------------------------------
+// ACTIVE CAMPAIGN CHECK
+// ----------------------------------------------------------------------------
+// Each CQ's AO Campaign has a `campaign_status` property (ACTIVE, PAUSED or
+// ARCHIVED). Only CQs whose campaign is ACTIVE stay in consideration; CQs from
+// PAUSED or ARCHIVED campaigns are dropped before any priority pools or
+// ranking are applied. Details:
+//   * The status comes from the cached campaign records (no extra HubSpot
+//     calls), so a status change can take up to CAMPAIGN_CACHE_TTL_MS (5
+//     minutes) to be picked up.
+//   * A CQ whose campaign cannot be found at all is NOT dropped by this check
+//     (same behaviour as before it was added).
+//   * A campaign with a blank or unrecognized status is treated as not live.
+//   * If this removes every CQ, the code returns the usual empty output.
+//   * To change which statuses count as live, edit LIVE_CAMPAIGN_STATUSES.
 //
 // ----------------------------------------------------------------------------
 // MATCH STATUS RULES (cq_match_status)
@@ -225,6 +242,11 @@ const normalizeOfferType = (value) =>
     .toLowerCase()
     .replace(/_/g, '-')
     .replace(/\s+/g, '-');
+
+
+// Only CQs whose AO Campaign has one of these campaign_status values (compared
+// in lowercase) are considered. HubSpot values are ACTIVE / PAUSED / ARCHIVED.
+const LIVE_CAMPAIGN_STATUSES = new Set(['active']);
  
 function escapeHtml(value) {
   return String(value)
@@ -527,6 +549,7 @@ function emptyCampaignDetails(campaignIds) {
     campaignIds,
     campaignName: '',
     campaignUuid: '',
+    campaignStatus: '',
     normalizedCampaignName: '',
     isTopPriorityCampaign: false,
     isPriorityCampaign: false,
@@ -593,6 +616,7 @@ function pickCampaignDetails(ids, campaignsById) {
     campaignIds: ids,
     campaignName,
     campaignUuid: text(campaign.properties?.campaign_uuid).trim().toLowerCase(),
+    campaignStatus: text(campaign.properties?.campaign_status).trim().toLowerCase(),
     normalizedCampaignName,
     isTopPriorityCampaign: normalizedCampaignName === NORMALIZED_TOP_PRIORITY_CAMPAIGN_NAME,
     isPriorityCampaign: normalizedCampaignName === NORMALIZED_PRIORITY_CAMPAIGN_NAME,
@@ -612,7 +636,8 @@ const CAMPAIGN_PROPERTIES = [
   'campaign_name',
   'campaign_priority',
   'campaign_config',
-  'campaign_uuid'
+  'campaign_uuid',
+  'campaign_status'
 ];
 const campaignCache = { loadedAt: 0, byId: new Map(), byUuid: new Map() };
 
@@ -764,7 +789,7 @@ async function loadCampaignDetails(client, cqIds) {
               ]
             }
           ],
-          properties: ['campaign_name', 'campaign_priority', 'campaign_config', 'campaign_uuid'],
+          properties: CAMPAIGN_PROPERTIES,
           limit: 100
         }),
       'Campaign lookup'
@@ -1159,8 +1184,10 @@ exports.main = async (event) => {
     return !sourceQualificationId || !sentSourceQualificationIds.has(sourceQualificationId);
   });
 
-  // ---- STEP 3: Read each offer's payload and drop excluded buyers FIRST, so
-  //              no campaign lookups are spent on offers that cannot win. ----
+    // ---- STEP 3: Read each offer's payload and drop excluded buyers FIRST, so
+  //              no campaign lookups are spent on offers that cannot win.
+  //              (Campaigns that aren't ACTIVE are filtered out right after
+  //              the campaign details are attached, below.) ----
   const parsed = unsentRecords.map((record) => {
     const payload = parsePayload(record);
     const buyerName = text(payload?.primary_buyer_name).trim();
@@ -1189,7 +1216,7 @@ exports.main = async (event) => {
     }))
   );
 
-  const eligible = survivors.map(({ record, payload, buyerName, buyerPermalink, offerType }) => ({
+  const eligibleAll = survivors.map(({ record, payload, buyerName, buyerPermalink, offerType }) => ({
     ...detailsByCq.get(text(record.id)),
     id: text(record.id),
     sourceQualificationId: text(record.properties?.[SOURCE_QUALIFICATION_PROPERTY]).trim(),
@@ -1210,6 +1237,13 @@ exports.main = async (event) => {
       candidate.campaignUuid === SS_CAMPAIGN_UUID ||
       candidate.sourceCampaignUuid === SS_CAMPAIGN_UUID
   }));
+
+    // Drop CQs whose AO Campaign is PAUSED or ARCHIVED. CQs with no resolvable
+  // campaign are kept, matching the behaviour before this check existed.
+
+    const eligible = eligibleAll.filter(
+    (candidate) => !candidate.campaignId || LIVE_CAMPAIGN_STATUSES.has(candidate.campaignStatus)
+  );
 
   // ---- STEP 4: For each surviving record, we already know its campaign
   //              details (including whether that campaign is configured for
