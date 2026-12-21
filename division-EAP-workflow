@@ -75,13 +75,14 @@ const EXCLUDED_BUYER_UUIDS = new Set([
 // ALLOWED_BUYER_UUIDS: strict allowlist. A Division is only used in an email when its
 // buyer_division_uuid is in this set. Source: HubSpot list 146 ("Supplier | Contact |
 // Buyer Segments | Active Buyer Division UUIDs"), its UUID filter as read 2026-11-11
-// (283 buyers, lowercased). Refresh when list 146 changes.
+// (283 buyers, lowercased) + Lowe's (on list 146, added to this snapshot 2026-12-21). Refresh when list 146 changes.
 const ALLOWED_BUYER_UUIDS = new Set([
   '0180f0f0-4608-4849-a009-6ae55a467d27',
   '01ea2f1a-e4f5-4808-8292-a7bb3eac1a81',
   '02a41ec5-39cd-4ef5-aafd-2d7ad281757f',
   '03bdddd1-c4a5-4b3b-a8ed-7d6e9b6e56c1',
   '0513a7d2-24d1-4288-97a3-fd9a8c762df8',
+  '05534ee0-ef2b-4b3c-a63b-c3e9c1d1310b',
   '0811b699-4c5e-4902-a67f-5a836e0ca1cb',
   '085aae1e-21c5-4472-b2f5-f94ccd384744',
   '08a84e0d-f350-4b2e-82fd-3c82219e50f2',
@@ -813,6 +814,8 @@ const MAX_ROLLUP_AGE_HOURS = 192;       // ignore a company snapshot older than 
 // false = use the snapshot when it is fresh (3 API calls per contact), live only when it is not.
 const FORCE_LIVE_ROLLUP = true;
 
+// Set to true to put the company name back in the alert subject ("Company: You have N invoices available").
+const SUBJECT_INCLUDES_COMPANY = false;
 const FIND_YOUR_BUYER_URL = 'https://c2fo.com/find-your-buyer/';
 const EXPAND_NETWORK_URL =
   'https://app.c2fo.com/login?redirect-to=https%3A%2F%2Fapp.c2fo.com%2Fenterprise%2Fsupplier%2Ffind-your-customers%2Fexpand-your-network';
@@ -937,8 +940,8 @@ const LOCALES = {
     nudgeClosing: 'Already working with these customers? Review your customer list and add any missing connections to make the most of your early payment opportunities.',
     nudgeClosingOne: 'Already working with this customer? Review your customer list and add any missing connections to make the most of your early payment opportunities.',
     boxA: {
-      headOne: (b) => `Do you work with ${b}? They\'re already on the C2FO platform!`,
-      head: 'Do you work with any of these customers? They\'re already on the C2FO platform!',
+      headOne: (b) => `Do you work with ${b}? They\'re already on the C2FO platform.`,
+      head: 'Do you work with any of these customers? They\'re already on the C2FO platform.',
       body: (link) => `You could be missing out on additional early payment opportunities. Review your customer list and ${link}.`,
       // Non-registered contacts (link text is "add all your eligible customers here")
       bodyUnreg: (link) => `You could be missing out on additional early payment opportunities. Register on C2FO and ${link}.`,
@@ -946,12 +949,12 @@ const LOCALES = {
     },
     boxB: {
       headOne: (b) => `Do you work with ${b}?`,
-      bodyOne: 'It\'s already on the C2FO platform! Make sure it\'s linked to your account so you can access any eligible invoices for early payment.',
+      bodyOne: 'It\'s already on the C2FO platform. Make sure it\'s linked to your account so you can access any eligible invoices for early payment.',
       head: 'Do you work with any of these customers?',
-      body: 'They\'re already on the C2FO platform! Make sure they\'re linked to your account so you can access any eligible invoices for early payment.',
+      body: 'They\'re already on the C2FO platform. Make sure they\'re linked to your account so you can access any eligible invoices for early payment.',
       // Non-registered contacts (no account yet)
-      bodyOneNew: 'They\'re already on the C2FO platform! Register to access any eligible invoices for early payment.',
-      bodyNew: 'They\'re already on the C2FO platform! Register to access any eligible invoices for early payment.'
+      bodyOneNew: 'They\'re already on the C2FO platform. Register to access any eligible invoices for early payment.',
+      bodyNew: 'They\'re already on the C2FO platform. Register to access any eligible invoices for early payment.'
     },
     nudgeButtonNew: 'Register on C2FO',
     nudgeClosingNew: 'Already working with these customers? Register on C2FO and add all your eligible customers to make the most of your early payment opportunities.',
@@ -1090,6 +1093,195 @@ const LOCALES = {
     closing: '请记住，您可以通过 C2FO 按需功能加快发票回款，帮助贵公司优化现金流并管理财务指标。',
   }
 };
+
+// ----- Reviewed-copy updates for the non-English languages -------------------------------
+// Translations of the latest Email A / Email B English copy (drafted by Claude, NOT yet
+// reviewed by native speakers). They add the keys the English block uses (linking boxes,
+// per-email closing text, registered / non-registered wording) and replace the older
+// wording. The company name is intentionally not in any subject.
+const LOCALE_UPDATES = {
+  fr: {
+    colCustomer: "Client", colInvoices: "Factures disponibles", colAmount: "Créances disponibles",
+    alertSubject: (n) => (n === 1 ? "Vous avez 1 facture disponible" : `Vous avez ${n.toLocaleString('fr-FR')} factures disponibles`),
+    alertHeadline: (n) => (n === 1 ? "Vous avez 1 facture disponible pour un règlement anticipé" : `Vous avez ${n.toLocaleString('fr-FR')} factures disponibles pour un règlement anticipé`),
+    alertIntro: "Voici le détail de vos factures disponibles :", alertIntroOne: "Voici le détail de vos factures disponibles :",
+    alertButton: "Voir vos factures",
+    alertFootnote: (asOf) => `Les montants des factures éligibles au ${asOf} peuvent changer à mesure que les factures sont mises à jour.`,
+    nudgeSubject: () => "Passez-vous à côté d'opportunités de règlement anticipé avec vos clients ?", nudgeSubjectOne: () => "Passez-vous à côté d'opportunités de règlement anticipé avec vos clients ?", nudgeHeadline: "Passez-vous à côté d'opportunités de règlement anticipé avec vos clients ?",
+    nudgeButton: "Ajouter les clients manquants", nudgeButtonOne: "Ajouter le client manquant", nudgeButtonNew: "S'inscrire sur C2FO",
+    nudgeFootnote: "Les clients indiqués sont ceux de la plateforme C2FO liés à votre entreprise.", nudgeFootnoteOne: "Le client mentionné ci-dessus est sur la plateforme C2FO et lié à votre entreprise.",
+    nudgeLink: "ajoutez ici les clients manquants", nudgeLinkOne: "ajoutez ici le client manquant",
+    alertClosing: "Accédez à vos factures et choisissez quand être payé de façon anticipée. Avec C2FO, libérez de la trésorerie quand vous en avez besoin et gardez un meilleur contrôle de votre flux de trésorerie.",
+    nudgeClosing: "Vous travaillez déjà avec ces clients ? Consultez votre liste de clients et ajoutez les connexions manquantes pour tirer le meilleur parti de vos opportunités de règlement anticipé.", nudgeClosingOne: "Vous travaillez déjà avec ce client ? Consultez votre liste de clients et ajoutez les connexions manquantes pour tirer le meilleur parti de vos opportunités de règlement anticipé.",
+    nudgeClosingNew: "Vous travaillez déjà avec ces clients ? Inscrivez-vous sur C2FO et ajoutez tous vos clients éligibles pour tirer le meilleur parti de vos opportunités de règlement anticipé.", nudgeClosingOneNew: "Vous travaillez déjà avec ce client ? Inscrivez-vous sur C2FO et ajoutez tous vos clients éligibles pour tirer le meilleur parti de vos opportunités de règlement anticipé.",
+    boxA: {
+      headOne: (b) => `Travaillez-vous avec ${b} ? Cette entreprise est déjà sur la plateforme C2FO.`,
+      head: "Travaillez-vous avec l'un de ces clients ? Ils sont déjà sur la plateforme C2FO.",
+      body: (link) => `Vous passez peut-être à côté d'autres opportunités de règlement anticipé. Consultez votre liste de clients et ${link}.`,
+      bodyUnreg: (link) => `Vous passez peut-être à côté d'autres opportunités de règlement anticipé. Inscrivez-vous sur C2FO et ${link}.`,
+      linkUnreg: "ajoutez ici tous vos clients éligibles"
+    },
+    boxB: {
+      headOne: (b) => `Travaillez-vous avec ${b} ?`,
+      bodyOne: "Il est déjà sur la plateforme C2FO. Assurez-vous qu'il est lié à votre compte afin d'accéder à toutes les factures éligibles à un règlement anticipé.",
+      head: "Travaillez-vous avec l'un de ces clients ?",
+      body: "Ils sont déjà sur la plateforme C2FO. Assurez-vous qu'ils sont liés à votre compte afin d'accéder à toutes les factures éligibles à un règlement anticipé.",
+      bodyOneNew: "Il est déjà sur la plateforme C2FO. Inscrivez-vous pour accéder à toutes les factures éligibles à un règlement anticipé.",
+      bodyNew: "Ils sont déjà sur la plateforme C2FO. Inscrivez-vous pour accéder à toutes les factures éligibles à un règlement anticipé."
+    }
+  },
+  es: {
+    colCustomer: "Cliente", colInvoices: "Facturas disponibles", colAmount: "Cuentas por cobrar disponibles",
+    alertSubject: (n) => (n === 1 ? "Tiene 1 factura disponible" : `Tiene ${n.toLocaleString('es-MX')} facturas disponibles`),
+    alertHeadline: (n) => (n === 1 ? "Tiene 1 factura disponible para pronto pago" : `Tiene ${n.toLocaleString('es-MX')} facturas disponibles para pronto pago`),
+    alertIntro: "Este es el desglose de sus facturas disponibles:", alertIntroOne: "Este es el desglose de sus facturas disponibles:",
+    alertButton: "Ver sus facturas",
+    alertFootnote: (asOf) => `Los montos de facturas elegibles al ${asOf} pueden cambiar a medida que se actualicen las facturas.`,
+    nudgeSubject: () => "¿Está perdiendo oportunidades de pronto pago con sus clientes?", nudgeSubjectOne: () => "¿Está perdiendo oportunidades de pronto pago con sus clientes?", nudgeHeadline: "¿Está perdiendo oportunidades de pronto pago con sus clientes?",
+    nudgeButton: "Agregar clientes que faltan", nudgeButtonOne: "Agregar cliente que falta", nudgeButtonNew: "Registrarse en C2FO",
+    nudgeFootnote: "Los clientes mostrados son los de la plataforma de C2FO vinculados a su empresa.", nudgeFootnoteOne: "El cliente mencionado arriba está en la plataforma de C2FO y está vinculado a su empresa.",
+    nudgeLink: "agregue aquí los clientes que faltan", nudgeLinkOne: "agregue aquí el cliente que falta",
+    alertClosing: "Acceda a sus facturas y elija cuándo cobrar de forma anticipada. Con C2FO, puede liberar efectivo cuando lo necesite y tener mayor control de su flujo de caja.",
+    nudgeClosing: "¿Ya trabaja con estos clientes? Revise su lista de clientes y agregue las conexiones que falten para aprovechar al máximo sus oportunidades de pronto pago.", nudgeClosingOne: "¿Ya trabaja con este cliente? Revise su lista de clientes y agregue las conexiones que falten para aprovechar al máximo sus oportunidades de pronto pago.",
+    nudgeClosingNew: "¿Ya trabaja con estos clientes? Regístrese en C2FO y agregue a todos sus clientes elegibles para aprovechar al máximo sus oportunidades de pronto pago.", nudgeClosingOneNew: "¿Ya trabaja con este cliente? Regístrese en C2FO y agregue a todos sus clientes elegibles para aprovechar al máximo sus oportunidades de pronto pago.",
+    boxA: {
+      headOne: (b) => `¿Trabaja con ${b}? Ya está en la plataforma de C2FO.`,
+      head: "¿Trabaja con alguno de estos clientes? Ya están en la plataforma de C2FO.",
+      body: (link) => `Podría estar perdiendo oportunidades adicionales de pronto pago. Revise su lista de clientes y ${link}.`,
+      bodyUnreg: (link) => `Podría estar perdiendo oportunidades adicionales de pronto pago. Regístrese en C2FO y ${link}.`,
+      linkUnreg: "agregue aquí a todos sus clientes elegibles"
+    },
+    boxB: {
+      headOne: (b) => `¿Trabaja con ${b}?`,
+      bodyOne: "Ya está en la plataforma de C2FO. Asegúrese de que esté vinculado a su cuenta para acceder a las facturas elegibles para pronto pago.",
+      head: "¿Trabaja con alguno de estos clientes?",
+      body: "Ya están en la plataforma de C2FO. Asegúrese de que estén vinculados a su cuenta para acceder a las facturas elegibles para pronto pago.",
+      bodyOneNew: "Ya está en la plataforma de C2FO. Regístrese para acceder a las facturas elegibles para pronto pago.",
+      bodyNew: "Ya están en la plataforma de C2FO. Regístrese para acceder a las facturas elegibles para pronto pago."
+    }
+  },
+  de: {
+    colCustomer: "Kunde", colInvoices: "Verfügbare Rechnungen", colAmount: "Verfügbare Forderungen",
+    alertSubject: (n) => (n === 1 ? "Sie haben 1 Rechnung zur Verfügung" : `Sie haben ${n.toLocaleString('de-DE')} Rechnungen zur Verfügung`),
+    alertHeadline: (n) => (n === 1 ? "Sie haben 1 Rechnung für die vorzeitige Zahlung verfügbar" : `Sie haben ${n.toLocaleString('de-DE')} Rechnungen für die vorzeitige Zahlung verfügbar`),
+    alertIntro: "Hier sehen Sie eine Aufschlüsselung Ihrer verfügbaren Rechnungen:", alertIntroOne: "Hier sehen Sie eine Aufschlüsselung Ihrer verfügbaren Rechnungen:",
+    alertButton: "Rechnungen ansehen",
+    alertFootnote: (asOf) => `Die berechtigten Rechnungsbeträge zum ${asOf} können sich ändern, wenn Rechnungen aktualisiert werden.`,
+    nudgeSubject: () => "Entgehen Ihnen Möglichkeiten zur vorzeitigen Zahlung bei Ihren Kunden?", nudgeSubjectOne: () => "Entgehen Ihnen Möglichkeiten zur vorzeitigen Zahlung bei Ihren Kunden?", nudgeHeadline: "Entgehen Ihnen Möglichkeiten zur vorzeitigen Zahlung bei Ihren Kunden?",
+    nudgeButton: "Fehlende Kunden hinzufügen", nudgeButtonOne: "Fehlenden Kunden hinzufügen", nudgeButtonNew: "Bei C2FO registrieren",
+    nudgeFootnote: "Die aufgeführten Kunden sind Kunden der C2FO-Plattform, die mit Ihrem Unternehmen verknüpft sind.", nudgeFootnoteOne: "Der oben genannte Kunde ist auf der C2FO-Plattform und mit Ihrem Unternehmen verknüpft.",
+    nudgeLink: "fügen Sie fehlende Kunden hier hinzu", nudgeLinkOne: "fügen Sie den fehlenden Kunden hier hinzu",
+    alertClosing: "Greifen Sie auf Ihre Rechnungen zu und entscheiden Sie selbst, wann Sie vorzeitig bezahlt werden. Mit C2FO erschließen Sie Liquidität, wenn Sie sie brauchen, und behalten Ihren Cashflow besser im Griff.",
+    nudgeClosing: "Arbeiten Sie bereits mit diesen Kunden zusammen? Prüfen Sie Ihre Kundenliste und ergänzen Sie fehlende Verknüpfungen, um Ihre Möglichkeiten zur vorzeitigen Zahlung optimal zu nutzen.", nudgeClosingOne: "Arbeiten Sie bereits mit diesem Kunden zusammen? Prüfen Sie Ihre Kundenliste und ergänzen Sie fehlende Verknüpfungen, um Ihre Möglichkeiten zur vorzeitigen Zahlung optimal zu nutzen.",
+    nudgeClosingNew: "Arbeiten Sie bereits mit diesen Kunden zusammen? Registrieren Sie sich bei C2FO und fügen Sie alle Ihre berechtigten Kunden hinzu, um Ihre Möglichkeiten zur vorzeitigen Zahlung optimal zu nutzen.", nudgeClosingOneNew: "Arbeiten Sie bereits mit diesem Kunden zusammen? Registrieren Sie sich bei C2FO und fügen Sie alle Ihre berechtigten Kunden hinzu, um Ihre Möglichkeiten zur vorzeitigen Zahlung optimal zu nutzen.",
+    boxA: {
+      headOne: (b) => `Arbeiten Sie mit ${b} zusammen? Das Unternehmen ist bereits auf der C2FO-Plattform.`,
+      head: "Arbeiten Sie mit einem dieser Kunden zusammen? Sie sind bereits auf der C2FO-Plattform.",
+      body: (link) => `Möglicherweise entgehen Ihnen weitere Möglichkeiten zur vorzeitigen Zahlung. Prüfen Sie Ihre Kundenliste und ${link}.`,
+      bodyUnreg: (link) => `Möglicherweise entgehen Ihnen weitere Möglichkeiten zur vorzeitigen Zahlung. Registrieren Sie sich bei C2FO und ${link}.`,
+      linkUnreg: "fügen Sie hier alle Ihre berechtigten Kunden hinzu"
+    },
+    boxB: {
+      headOne: (b) => `Arbeiten Sie mit ${b} zusammen?`,
+      bodyOne: "Das Unternehmen ist bereits auf der C2FO-Plattform. Stellen Sie sicher, dass es mit Ihrem Konto verknüpft ist, damit Sie auf alle für die vorzeitige Zahlung berechtigten Rechnungen zugreifen können.",
+      head: "Arbeiten Sie mit einem dieser Kunden zusammen?",
+      body: "Sie sind bereits auf der C2FO-Plattform. Stellen Sie sicher, dass sie mit Ihrem Konto verknüpft sind, damit Sie auf alle für die vorzeitige Zahlung berechtigten Rechnungen zugreifen können.",
+      bodyOneNew: "Das Unternehmen ist bereits auf der C2FO-Plattform. Registrieren Sie sich, um auf alle für die vorzeitige Zahlung berechtigten Rechnungen zuzugreifen.",
+      bodyNew: "Sie sind bereits auf der C2FO-Plattform. Registrieren Sie sich, um auf alle für die vorzeitige Zahlung berechtigten Rechnungen zuzugreifen."
+    }
+  },
+  it: {
+    colCustomer: "Cliente", colInvoices: "Fatture disponibili", colAmount: "Crediti disponibili",
+    alertSubject: (n) => (n === 1 ? "Hai 1 fattura disponibile" : `Hai ${n.toLocaleString('it-IT')} fatture disponibili`),
+    alertHeadline: (n) => (n === 1 ? "Hai 1 fattura disponibile per il pagamento anticipato" : `Hai ${n.toLocaleString('it-IT')} fatture disponibili per il pagamento anticipato`),
+    alertIntro: "Ecco il dettaglio delle tue fatture disponibili:", alertIntroOne: "Ecco il dettaglio delle tue fatture disponibili:",
+    alertButton: "Visualizza le tue fatture",
+    alertFootnote: (asOf) => `Gli importi delle fatture idonee al ${asOf} possono cambiare con l’aggiornamento delle fatture.`,
+    nudgeSubject: () => "Stai perdendo opportunità di pagamento anticipato con i tuoi clienti?", nudgeSubjectOne: () => "Stai perdendo opportunità di pagamento anticipato con i tuoi clienti?", nudgeHeadline: "Stai perdendo opportunità di pagamento anticipato con i tuoi clienti?",
+    nudgeButton: "Aggiungi i clienti mancanti", nudgeButtonOne: "Aggiungi il cliente mancante", nudgeButtonNew: "Registrati su C2FO",
+    nudgeFootnote: "I clienti elencati sono quelli sulla piattaforma C2FO collegati alla tua attività.", nudgeFootnoteOne: "Il cliente indicato sopra è sulla piattaforma C2FO e collegato alla tua attività.",
+    nudgeLink: "aggiungi qui i clienti mancanti", nudgeLinkOne: "aggiungi qui il cliente mancante",
+    alertClosing: "Accedi alle tue fatture e scegli quando essere pagato in anticipo. Con C2FO puoi liberare liquidità quando ne hai bisogno e avere un maggiore controllo sul tuo flusso di cassa.",
+    nudgeClosing: "Lavori già con questi clienti? Controlla il tuo elenco clienti e aggiungi i collegamenti mancanti per sfruttare al meglio le tue opportunità di pagamento anticipato.", nudgeClosingOne: "Lavori già con questo cliente? Controlla il tuo elenco clienti e aggiungi i collegamenti mancanti per sfruttare al meglio le tue opportunità di pagamento anticipato.",
+    nudgeClosingNew: "Lavori già con questi clienti? Registrati su C2FO e aggiungi tutti i tuoi clienti idonei per sfruttare al meglio le tue opportunità di pagamento anticipato.", nudgeClosingOneNew: "Lavori già con questo cliente? Registrati su C2FO e aggiungi tutti i tuoi clienti idonei per sfruttare al meglio le tue opportunità di pagamento anticipato.",
+    boxA: {
+      headOne: (b) => `Lavori con ${b}? È già sulla piattaforma C2FO.`,
+      head: "Lavori con uno di questi clienti? Sono già sulla piattaforma C2FO.",
+      body: (link) => `Potresti perdere altre opportunità di pagamento anticipato. Controlla il tuo elenco clienti e ${link}.`,
+      bodyUnreg: (link) => `Potresti perdere altre opportunità di pagamento anticipato. Registrati su C2FO e ${link}.`,
+      linkUnreg: "aggiungi qui tutti i tuoi clienti idonei"
+    },
+    boxB: {
+      headOne: (b) => `Lavori con ${b}?`,
+      bodyOne: "È già sulla piattaforma C2FO. Assicurati che sia collegato al tuo account per accedere alle fatture idonee al pagamento anticipato.",
+      head: "Lavori con uno di questi clienti?",
+      body: "Sono già sulla piattaforma C2FO. Assicurati che siano collegati al tuo account per accedere alle fatture idonee al pagamento anticipato.",
+      bodyOneNew: "È già sulla piattaforma C2FO. Registrati per accedere alle fatture idonee al pagamento anticipato.",
+      bodyNew: "Sono già sulla piattaforma C2FO. Registrati per accedere alle fatture idonee al pagamento anticipato."
+    }
+  },
+  zh: {
+    colCustomer: "客户", colInvoices: "可用发票", colAmount: "可用应收账款",
+    alertSubject: (n) => (n === 1 ? "您有 1 张发票可用" : `您有 ${n.toLocaleString('zh-CN')} 张发票可用`),
+    alertHeadline: (n) => (n === 1 ? "您有 1 张发票可申请提前付款" : `您有 ${n.toLocaleString('zh-CN')} 张发票可申请提前付款`),
+    alertIntro: "以下是您可用发票的明细：", alertIntroOne: "以下是您可用发票的明细：",
+    alertButton: "查看您的发票",
+    alertFootnote: (asOf) => `截至 ${asOf} 的符合条件发票金额可能会随发票更新而变化。`,
+    nudgeSubject: () => "您是否正在错失与客户之间的提前付款机会？", nudgeSubjectOne: () => "您是否正在错失与客户之间的提前付款机会？", nudgeHeadline: "您是否正在错失与客户之间的提前付款机会？",
+    nudgeButton: "添加缺失的客户", nudgeButtonOne: "添加缺失的客户", nudgeButtonNew: "注册 C2FO",
+    nudgeFootnote: "所列客户为 C2FO 平台上与您的公司关联的客户。", nudgeFootnoteOne: "上述客户已在 C2FO 平台上，并与您的公司关联。",
+    nudgeLink: "在此添加缺失的客户", nudgeLinkOne: "在此添加缺失的客户",
+    alertClosing: "查看您的发票，自主选择提前收款的时间。借助 C2FO，您可以在需要时释放现金，更好地掌控现金流。",
+    nudgeClosing: "已与这些客户有业务往来？请查看您的客户列表并添加缺失的关联，以充分利用提前付款的机会。", nudgeClosingOne: "已与该客户有业务往来？请查看您的客户列表并添加缺失的关联，以充分利用提前付款的机会。",
+    nudgeClosingNew: "已与这些客户有业务往来？请注册 C2FO 并添加所有符合条件的客户，以充分利用提前付款的机会。", nudgeClosingOneNew: "已与该客户有业务往来？请注册 C2FO 并添加所有符合条件的客户，以充分利用提前付款的机会。",
+    boxA: {
+      headOne: (b) => `您是否与 ${b} 有业务往来？该客户已在 C2FO 平台上。`,
+      head: "您是否与以下任一客户有业务往来？他们已在 C2FO 平台上。",
+      body: (link) => `您可能错失更多提前付款的机会。请查看您的客户列表并${link}。`,
+      bodyUnreg: (link) => `您可能错失更多提前付款的机会。请注册 C2FO 并${link}。`,
+      linkUnreg: "在此添加所有符合条件的客户"
+    },
+    boxB: {
+      headOne: (b) => `您是否与 ${b} 有业务往来？`,
+      bodyOne: "该客户已在 C2FO 平台上。请确保已将其关联到您的账户，以便查看所有符合提前付款条件的发票。",
+      head: "您是否与以下任一客户有业务往来？",
+      body: "这些客户已在 C2FO 平台上。请确保已将他们关联到您的账户，以便查看所有符合提前付款条件的发票。",
+      bodyOneNew: "该客户已在 C2FO 平台上。注册后即可查看所有符合提前付款条件的发票。",
+      bodyNew: "这些客户已在 C2FO 平台上。注册后即可查看所有符合提前付款条件的发票。"
+    }
+  },
+  pt: {
+    colCustomer: "Cliente", colInvoices: "Faturas disponíveis", colAmount: "Contas a receber disponíveis",
+    alertSubject: (n) => (n === 1 ? "Você tem 1 fatura disponível" : `Você tem ${n.toLocaleString('pt-BR')} faturas disponíveis`),
+    alertHeadline: (n) => (n === 1 ? "Você tem 1 fatura disponível para pagamento antecipado" : `Você tem ${n.toLocaleString('pt-BR')} faturas disponíveis para pagamento antecipado`),
+    alertIntro: "Aqui está o detalhamento das suas faturas disponíveis:", alertIntroOne: "Aqui está o detalhamento das suas faturas disponíveis:",
+    alertButton: "Ver suas faturas",
+    alertFootnote: (asOf) => `Os valores das faturas elegíveis em ${asOf} podem mudar à medida que as faturas forem atualizadas.`,
+    nudgeSubject: () => "Você está perdendo oportunidades de pagamento antecipado com seus clientes?", nudgeSubjectOne: () => "Você está perdendo oportunidades de pagamento antecipado com seus clientes?", nudgeHeadline: "Você está perdendo oportunidades de pagamento antecipado com seus clientes?",
+    nudgeButton: "Adicionar clientes que faltam", nudgeButtonOne: "Adicionar cliente que falta", nudgeButtonNew: "Cadastrar-se na C2FO",
+    nudgeFootnote: "Os clientes listados são aqueles da plataforma da C2FO vinculados à sua empresa.", nudgeFootnoteOne: "O cliente mencionado acima está na plataforma da C2FO e vinculado à sua empresa.",
+    nudgeLink: "adicione aqui os clientes que faltam", nudgeLinkOne: "adicione aqui o cliente que falta",
+    alertClosing: "Acesse suas faturas e escolha quando receber antecipadamente. Com a C2FO, você pode liberar caixa quando precisar e ter mais controle do seu fluxo de caixa.",
+    nudgeClosing: "Você já trabalha com esses clientes? Revise sua lista de clientes e adicione as conexões que faltam para aproveitar ao máximo suas oportunidades de pagamento antecipado.", nudgeClosingOne: "Você já trabalha com este cliente? Revise sua lista de clientes e adicione as conexões que faltam para aproveitar ao máximo suas oportunidades de pagamento antecipado.",
+    nudgeClosingNew: "Você já trabalha com esses clientes? Cadastre-se na C2FO e adicione todos os seus clientes elegíveis para aproveitar ao máximo suas oportunidades de pagamento antecipado.", nudgeClosingOneNew: "Você já trabalha com este cliente? Cadastre-se na C2FO e adicione todos os seus clientes elegíveis para aproveitar ao máximo suas oportunidades de pagamento antecipado.",
+    boxA: {
+      headOne: (b) => `Você trabalha com ${b}? Ele já está na plataforma da C2FO.`,
+      head: "Você trabalha com algum desses clientes? Eles já estão na plataforma da C2FO.",
+      body: (link) => `Você pode estar perdendo outras oportunidades de pagamento antecipado. Revise sua lista de clientes e ${link}.`,
+      bodyUnreg: (link) => `Você pode estar perdendo outras oportunidades de pagamento antecipado. Cadastre-se na C2FO e ${link}.`,
+      linkUnreg: "adicione aqui todos os seus clientes elegíveis"
+    },
+    boxB: {
+      headOne: (b) => `Você trabalha com ${b}?`,
+      bodyOne: "Ele já está na plataforma da C2FO. Verifique se está vinculado à sua conta para acessar as faturas elegíveis para pagamento antecipado.",
+      head: "Você trabalha com algum desses clientes?",
+      body: "Eles já estão na plataforma da C2FO. Verifique se estão vinculados à sua conta para acessar as faturas elegíveis para pagamento antecipado.",
+      bodyOneNew: "Ele já está na plataforma da C2FO. Cadastre-se para acessar as faturas elegíveis para pagamento antecipado.",
+      bodyNew: "Eles já estão na plataforma da C2FO. Cadastre-se para acessar as faturas elegíveis para pagamento antecipado."
+    }
+  },
+};
+for (const lg of Object.keys(LOCALE_UPDATES)) Object.assign(LOCALES[lg], LOCALE_UPDATES[lg]);
 
 function formatMoney(amount, currency, locale) {
   const code = text(currency).trim().toUpperCase() || 'USD';
@@ -1642,7 +1834,7 @@ exports.main = async (event) => {
   const invoiceTotal = associated.reduce((sum, b) => sum + b.invoices, 0);
   const hasRealCompanyName = companyName !== t.yourCompany;
   // Date the amounts were read (send time), Kansas City time, e.g. "November 9, 2026".
-  const asOfDate = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
+  const asOfDate = new Date().toLocaleDateString(INTL_LOCALE[locale] || 'en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
   const copy = nudgeOnly
     ? {
         subject_line: oneMissing ? t.nudgeSubjectOne(companyName) : t.nudgeSubject(companyName),
@@ -1652,7 +1844,7 @@ exports.main = async (event) => {
         footnote_text: oneMissing ? t.nudgeFootnoteOne : t.nudgeFootnote
       }
     : {
-        subject_line: typeof t.alertSubject === 'function' ? t.alertSubject(invoiceTotal, hasRealCompanyName ? companyName : '') : t.alertSubject,
+        subject_line: typeof t.alertSubject === 'function' ? t.alertSubject(invoiceTotal, (SUBJECT_INCLUDES_COMPANY && hasRealCompanyName) ? companyName : '') : t.alertSubject,
         headline_text: typeof t.alertHeadline === 'function' ? t.alertHeadline(invoiceTotal) : t.alertHeadline,
         intro_text: oneAssociated ? t.alertIntroOne : t.alertIntro,
         button_label: t.alertButton,
